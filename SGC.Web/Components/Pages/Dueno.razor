@@ -1,0 +1,144 @@
+﻿@page "/dueno"
+@inject AppState State
+@inject NavigationManager Nav
+
+<PageTitle>Panel del dueño - SGC</PageTitle>
+
+@if (!EsDueno)
+{
+    <div class="card">
+        <div class="card-body">
+            <h2>Acceso restringido</h2>
+            <p class="muted">Debes iniciar sesión como dueño para ver este panel.</p>
+            <a class="btn btn-primary" href="login">Ir a iniciar sesión</a>
+        </div>
+    </div>
+}
+else
+{
+    <div class="page-header">
+        <div>
+            <h1>Panel del dueño</h1>
+            <p class="lede">Resumen del catálogo y las cotizaciones. Administra productos, precios y el estado de cada trabajo.</p>
+        </div>
+        <div class="toolbar-actions">
+            <a class="btn btn-primary" href="dueno/cotizaciones">Nueva revisión</a>
+            <a class="btn btn-secondary" href="dueno/catalogo">Ir al catálogo</a>
+        </div>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-label">Cotizaciones registradas</div>
+            <div class="stat-value accent">@State.Cotizaciones.Count</div>
+            <div class="stat-meta">Total en el sistema</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Pendientes</div>
+            <div class="stat-value">@State.Cotizaciones.Count(c => c.Estado == "Pendiente")</div>
+            <div class="stat-meta">Por revisar</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">En fabricación</div>
+            <div class="stat-value">@State.Cotizaciones.Count(c => c.Estado == "En fabricación")</div>
+            <div class="stat-meta">Trabajos en curso</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Total cotizado (activo)</div>
+            <div class="stat-value">Bs @State.Cotizaciones.Where(c => c.Estado != "Rechazada").Sum(c => c.Total).ToString("N2")</div>
+            <div class="stat-meta">Anticipos: Bs @State.Cotizaciones.Sum(c => c.Anticipo).ToString("N2")</div>
+        </div>
+    </div>
+
+    <div class="split">
+        <div class="card">
+            <div class="card-header-block flex-between">
+                <h2>Últimas cotizaciones</h2>
+                <a class="btn btn-secondary btn-sm" href="dueno/cotizaciones">Ver todas</a>
+            </div>
+            <div class="table-wrap">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Cliente</th>
+                            <th>Fecha</th>
+                            <th>Estado</th>
+                            <th class="th-num">Total (Bs)</th>
+                            <th class="th-num">Precio total (Bs)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var c in State.Cotizaciones.OrderByDescending(x => x.Fecha).Take(6))
+                        {
+                            <tr>
+                                <td class="fw-bold">@c.Id</td>
+                                <td>@c.Cliente</td>
+                                <td class="td-muted">@c.Fecha.ToString("dd/MM/yyyy")</td>
+                                <td><span class="badge @BadgeClase(c.Estado)">@c.Estado</span></td>
+                                <td class="td-num">@c.Total.ToString("N2")</td>
+                                <td class="td-num">@c.Total.ToString("N2")</td>
+                            </tr>
+                        }
+                        @if (!State.Cotizaciones.Any())
+                        {
+                            <tr><td colspan="6" class="empty-state">No hay cotizaciones registradas.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header-block flex-between">
+                <h2>Catálogo</h2>
+                <a class="btn btn-secondary btn-sm" href="dueno/catalogo">Editar</a>
+            </div>
+            <div class="card-body" style="padding:0;">
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Producto</th>
+                                <th class="th-num">Precio (Bs)</th>
+                                <th>Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var p in State.Productos.Take(7))
+                            {
+                                <tr>
+                                    <td>
+                                        <div class="fw-bold">@p.Nombre</div>
+                                        <div class="td-muted" style="font-size:0.78rem;">@p.Categoria · @p.Medidas</div>
+                                    </td>
+                                    <td class="td-num">@p.PrecioBase.ToString("N2")</td>
+                                    <td>
+                                        @if (p.Publicado)
+                                        { <span class="badge badge-publicado">Publicado</span> }
+                                        else
+                                        { <span class="badge badge-borrador">Borrador</span> }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private bool EsDueno => State.UsuarioActual?.Rol == Rol.Dueno;
+
+    private static string BadgeClase(string estado) => estado switch
+    {
+        "Pendiente" => "badge-pendiente",
+        "En fabricación" => "badge-fabricacion",
+        "Lista para entrega" => "badge-lista",
+        "Rechazada" => "badge-rechazada",
+        _ => "badge-borrador"
+    };
+}
+

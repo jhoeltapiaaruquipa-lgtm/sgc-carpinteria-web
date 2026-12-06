@@ -1,0 +1,417 @@
+﻿@page "/dueno/catalogo"
+@inject AppState State
+@inject NavigationManager Nav
+@inject IWebHostEnvironment Env
+
+<PageTitle>Catálogo y precios - SGC</PageTitle>
+
+@if (State.UsuarioActual?.Rol != Rol.Dueno)
+{
+    <div class="card"><div class="card-body">
+        <h2>Acceso restringido</h2>
+        <p class="muted">Inicia sesión como dueño para gestionar el catálogo.</p>
+        <a class="btn btn-primary" href="login">Ir a iniciar sesión</a>
+    </div></div>
+}
+else
+{
+    <div class="page-header">
+        <div>
+            <h1>Catálogo y precios</h1>
+            <p class="lede">Crea, edita y publica los muebles que el cliente puede cotizar. Los precios y días se muestran con alto contraste.</p>
+        </div>
+        <div class="toolbar-actions">
+            <button class="btn btn-primary" @onclick="Nuevo">Nuevo producto</button>
+        </div>
+    </div>
+
+    <div class="split">
+        <div class="card">
+            <div class="card-header-block">
+                <div class="toolbar" style="margin-bottom:0;">
+                    <div>
+                        <h2 style="margin:0;">Productos</h2>
+                        <div class="muted" style="font-size:0.82rem;">@Filtrados.Count() producto(s)</div>
+                    </div>
+                    <div class="filters" style="justify-content:flex-end;">
+                        <div class="filter-group">
+                            <label>Buscar</label>
+                            <input class="form-control" placeholder="Nombre o medida..." @bind="filtroTexto" @bind:event="oninput" />
+                        </div>
+                        <div class="filter-group" style="max-width:200px;">
+                            <label>Categoría</label>
+                            <select class="form-control" @bind="filtroCategoria">
+                                <option value="">Todas</option>
+                                @foreach (var cat in Categorias)
+                                {
+                                    <option value="@cat">@cat</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Producto</th>
+                            <th>Categoría</th>
+                            <th>Medidas</th>
+                            <th class="th-num">Precio (Bs)</th>
+                            <th class="th-num">Días</th>
+                            <th>Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var p in Filtrados)
+                        {
+                            <tr class="@(seleccionado?.Id == p.Id ? "row-selected" : "")" style="cursor:pointer;" @onclick="() => Seleccionar(p)">
+                                <td>
+                                    <div style="display:flex; align-items:center; gap:0.75rem;">
+                                        @if (!string.IsNullOrWhiteSpace(p.ImagenUrl))
+                                        { <img class="thumb" src="@p.ImagenUrl" alt="@p.Nombre" /> }
+                                        else
+                                        { <div class="thumb-placeholder">Sin foto</div> }
+                                        <span class="fw-bold">@p.Nombre</span>
+                                    </div>
+                                </td>
+                                <td>@p.Categoria</td>
+                                <td class="td-muted">@p.Medidas</td>
+                                <td class="td-num">@p.PrecioBase.ToString("N2")</td>
+                                <td class="td-num">@p.DiasFabricacion</td>
+                                <td>
+                                    @if (p.Publicado) { <span class="badge badge-publicado">Publicado</span> }
+                                    else { <span class="badge badge-borrador">Borrador</span> }
+                                </td>
+                            </tr>
+                        }
+                        @if (!Filtrados.Any())
+                        {
+                            <tr><td colspan="6" class="empty-state">No hay productos que coincidan con el filtro.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card detail-panel">
+            <div class="card-header-block flex-between">
+                <h2>@(edit.Id == 0 ? "Nuevo producto" : $"Editar: {edit.Nombre}")</h2>
+                @if (edit.Id != 0)
+                {
+                    <button class="btn btn-danger btn-sm" @onclick="Eliminar">Eliminar</button>
+                }
+            </div>
+            <div class="card-body">
+                <div class="form-group">
+                    <label>Nombre del mueble</label>
+                    <input class="form-control" @bind="edit.Nombre" />
+                </div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Categoría</label>
+                        <select class="form-control" @bind="edit.Categoria">
+                            @foreach (var cat in Categorias)
+                            {
+                                <option value="@cat">@cat</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Estado</label>
+                        <select class="form-control" @bind="publicadoStr">
+                            <option value="true">Publicado</option>
+                            <option value="false">Borrador</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Medidas</label>
+                    <input class="form-control" @bind="edit.Medidas" />
+                </div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Tipo de madera</label>
+                        <input class="form-control" @bind="edit.TipoMadera" />
+                    </div>
+                    <div class="form-group">
+                        <label>Material principal / tablero</label>
+                        <input class="form-control" @bind="edit.Material" />
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Descripción del diseño</label>
+                    <textarea class="form-control" @bind="edit.Descripcion"></textarea>
+                </div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Acabado / barniz / colores</label>
+                        <input class="form-control" @bind="edit.Acabado" />
+                    </div>
+                    <div class="form-group">
+                        <label>Herrajes y observaciones</label>
+                        <input class="form-control" @bind="edit.HerrajesObservaciones" />
+                    </div>
+                </div>                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Precio base (Bs)</label>
+                        <input class="form-control" type="number" min="0" step="0.01" @bind="edit.PrecioBase" />
+                    </div>
+                    <div class="form-group">
+                        <label>Días de fabricación</label>
+                        <input class="form-control" type="number" min="0" step="1" @bind="edit.DiasFabricacion" />
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Foto del mueble</label>
+                    <div class="file-upload">
+                        <label class="btn btn-secondary file-upload-btn" for="fotoMueble">
+                            <span>@(subiendoImagen ? "Subiendo..." : "Seleccionar imagen")</span>
+                            <InputFile id="fotoMueble"
+                                       class="file-upload-input"
+                                       OnChange="CargarImagen"
+                                       accept=".jpg,.jpeg,.png,.webp,image/*"
+                                       disabled="@subiendoImagen" />
+                        </label>
+                        <span class="file-upload-name">@(string.IsNullOrWhiteSpace(nombreArchivoSeleccionado) ? "Ningún archivo seleccionado" : nombreArchivoSeleccionado)</span>
+                    </div>
+                    <div class="upload-hint">Formatos permitidos: JPG, PNG o WEBP. Tamaño máximo: 5 MB. La foto se guarda en el dispositivo del servidor.</div>
+
+                    @if (!string.IsNullOrWhiteSpace(mensajeImagen))
+                    {
+                        <div class="alert-error" style="margin-top:0.75rem; margin-bottom:0;">@mensajeImagen</div>
+                    }
+
+                    @if (!string.IsNullOrWhiteSpace(edit.ImagenUrl))
+                    {
+                        <div class="file-upload-actions">
+                            <button type="button" class="btn btn-secondary btn-sm" @onclick="QuitarImagen">Quitar imagen</button>
+                        </div>
+                    }
+                </div>
+
+                <div class="form-group">
+                    <label>Vista previa</label>
+                    @if (!string.IsNullOrWhiteSpace(PreviewActual))
+                    {
+                        <div class="upload-preview-frame">
+                            <img src="@PreviewActual" alt="Vista previa del mueble" />
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="preview-empty">Sin imagen. Selecciona una foto del mueble desde tu dispositivo.</div>
+                    }
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(mensaje))
+                {
+                    <div class="alert-error" style="background:#F7E7D8; color:#7A4A2E; border-color:#E8CDB5;">@mensaje</div>
+                }
+
+                <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+                    <button class="btn btn-primary" @onclick="Guardar">Guardar</button>
+                    <button class="btn btn-secondary" @onclick="Nuevo">Limpiar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private string filtroTexto = "";
+    private string filtroCategoria = "";
+    private Producto? seleccionado;
+    private Producto edit = NuevoProducto();
+    private string publicadoStr = "true";
+    private string? mensaje;
+    private string? mensajeImagen;
+    private string? nombreArchivoSeleccionado;
+    private string? previewSrc;
+    private bool subiendoImagen;
+
+    private const long MaxFileSize = 5 * 1024 * 1024;
+    private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".jpg", ".jpeg", ".png", ".webp"
+    };
+
+    private string? PreviewActual => !string.IsNullOrWhiteSpace(previewSrc) ? previewSrc : edit.ImagenUrl;
+
+    private IEnumerable<string> Categorias => State.Productos.Select(p => p.Categoria)
+        .Concat(new[] { "Mesas", "Sillas", "Roperos", "Estantes", "Camas", "Personalizado" })
+        .Where(s => !string.IsNullOrWhiteSpace(s))
+        .Distinct()
+        .OrderBy(s => s);
+
+    private IEnumerable<Producto> Filtrados => State.Productos
+        .Where(p => string.IsNullOrWhiteSpace(filtroCategoria) || p.Categoria == filtroCategoria)
+        .Where(p => string.IsNullOrWhiteSpace(filtroTexto)
+            || p.Nombre.Contains(filtroTexto, StringComparison.OrdinalIgnoreCase)
+            || p.Medidas.Contains(filtroTexto, StringComparison.OrdinalIgnoreCase)
+            || p.Categoria.Contains(filtroTexto, StringComparison.OrdinalIgnoreCase))
+        .OrderBy(p => p.Categoria).ThenBy(p => p.Nombre);
+
+    private void Seleccionar(Producto p)
+    {
+        seleccionado = p;
+        edit = new Producto
+        {
+            Id = p.Id,
+            Nombre = p.Nombre,
+            Categoria = p.Categoria,
+            Medidas = p.Medidas,
+            PrecioBase = p.PrecioBase,
+            DiasFabricacion = p.DiasFabricacion,
+            Publicado = p.Publicado,
+            ImagenUrl = p.ImagenUrl,
+            Descripcion = p.Descripcion,
+            TipoMadera = p.TipoMadera,
+            Material = p.Material,
+            Acabado = p.Acabado,
+            HerrajesObservaciones = p.HerrajesObservaciones
+        };
+        publicadoStr = p.Publicado ? "true" : "false";
+        mensaje = null;
+        mensajeImagen = null;
+        nombreArchivoSeleccionado = null;
+        previewSrc = null;
+    }
+
+    private static Producto NuevoProducto() => new()
+    {
+        Nombre = "",
+        Medidas = "",
+        TipoMadera = "",
+        Material = "",
+        Descripcion = "",
+        Acabado = "",
+        HerrajesObservaciones = "",
+        PrecioBase = 0m,
+        DiasFabricacion = 0
+    };
+
+    private void Nuevo()
+    {
+        seleccionado = null;
+        edit = new Producto { Categoria = "Mesas", Publicado = true };
+        publicadoStr = "true";
+        mensaje = null;
+        mensajeImagen = null;
+        nombreArchivoSeleccionado = null;
+        previewSrc = null;
+    }
+
+    private async Task CargarImagen(InputFileChangeEventArgs e)
+    {
+        mensajeImagen = null;
+        var file = e.File;
+        if (file is null) return;
+
+        var ext = Path.GetExtension(file.Name);
+        if (string.IsNullOrWhiteSpace(ext) || !AllowedExtensions.Contains(ext))
+        {
+            mensajeImagen = "Formato no permitido. Selecciona una imagen JPG, PNG o WEBP.";
+            return;
+        }
+
+        if (file.Size > MaxFileSize)
+        {
+            mensajeImagen = "La imagen supera el límite de 5 MB. Elige un archivo más liviano.";
+            return;
+        }
+
+        try
+        {
+            subiendoImagen = true;
+            using var stream = file.OpenReadStream(MaxFileSize);
+            using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms);
+            var bytes = ms.ToArray();
+
+            var contentType = string.IsNullOrWhiteSpace(file.ContentType) ? "image/jpeg" : file.ContentType;
+
+            // Guardar la imagen como Data URL para que persista en el contenedor efímero.
+            var dataUrl = $"data:{contentType};base64,{Convert.ToBase64String(bytes)}";
+            previewSrc = dataUrl;       // vista previa inmediata
+            edit.ImagenUrl = dataUrl;   // se persiste en la base de datos junto al mueble
+            nombreArchivoSeleccionado = file.Name;
+        }
+        catch (Exception)
+        {
+            mensajeImagen = "No se pudo cargar la imagen. Verifica el archivo e inténtalo de nuevo.";
+        }
+        finally
+        {
+            subiendoImagen = false;
+        }
+    }
+
+    private void QuitarImagen()
+    {
+        EliminarArchivoLocalSiCorresponde(edit.ImagenUrl);
+        edit.ImagenUrl = null;
+        previewSrc = null;
+        nombreArchivoSeleccionado = null;
+        mensajeImagen = null;
+    }
+
+    private void EliminarArchivoLocalSiCorresponde(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return;
+        // Solo borrar archivos locales dentro de /uploads/muebles/
+        var normalized = url.Replace('\\', '/');
+        const string prefix = "/uploads/muebles/";
+        if (!normalized.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return;
+
+        var relative = normalized.TrimStart('/').Replace('/', Path.DirectorySeparatorChar);
+        var fullPath = Path.Combine(Env.WebRootPath, relative);
+        try
+        {
+            if (File.Exists(fullPath))
+                File.Delete(fullPath);
+        }
+        catch
+        {
+            // No bloquear la UI si no se puede borrar el archivo antiguo
+        }
+    }
+
+    private void Guardar()
+    {
+        if (string.IsNullOrWhiteSpace(edit.Nombre))
+        {
+            mensaje = "El nombre es obligatorio.";
+            return;
+        }
+        edit.Publicado = publicadoStr == "true";
+        State.GuardarProducto(edit);
+        mensaje = "Producto guardado.";
+        // refresh selection to the saved one
+        var saved = State.Productos.FirstOrDefault(x => x.Id == edit.Id) ?? State.Productos.OrderByDescending(x => x.Id).FirstOrDefault();
+        if (saved != null)
+        {
+            var keepPreview = previewSrc;
+            var keepName = nombreArchivoSeleccionado;
+            Seleccionar(saved);
+            // conservar preview/nombre en la sesión de edición actual
+            previewSrc = keepPreview;
+            nombreArchivoSeleccionado = keepName;
+        }
+    }
+
+    private void Eliminar()
+    {
+        if (edit.Id == 0) return;
+        EliminarArchivoLocalSiCorresponde(edit.ImagenUrl);
+        State.EliminarProducto(edit.Id);
+        Nuevo();
+    }
+}
+
+
+
+
+

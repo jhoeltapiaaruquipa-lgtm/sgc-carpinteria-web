@@ -1,0 +1,78 @@
+﻿@page "/login"
+@layout EmptyLayout
+@inject AppState State
+@inject NavigationManager Nav
+
+<PageTitle>Iniciar sesión - SGC Carpintería</PageTitle>
+
+<div class="login-page">
+    <div class="login-shell">
+        <div class="login-hero">
+            <div class="brand-mark">SGC</div>
+            <h1>Carpintería artesanal,<br />cotizaciones claras.</h1>
+            <p>Administra tu catálogo, genera cotizaciones con precios y tiempos reales, y da seguimiento a cada trabajo desde un solo lugar.</p>
+            <ul class="login-bullets">
+                <li><span class="dot">●</span><span>Catálogo con medidas, precios y fotos de referencia.</span></li>
+                <li><span class="dot">●</span><span>Cotizaciones con anticipo, precio total y estado visible.</span></li>
+                <li><span class="dot">●</span><span>Vista separada para dueño y cliente, legible en móvil.</span></li>
+            </ul>
+        </div>
+
+        <div class="login-panel">
+            <h2>Iniciar sesión</h2>
+            <p class="lede muted">Ingresa tus credenciales para continuar.</p>
+
+            @if (!string.IsNullOrWhiteSpace(error))
+            {
+                <div class="alert-error">@error</div>
+            }
+
+            <div class="form-group">
+                <label for="usuario">Usuario</label>
+                <input id="usuario" class="form-control" @bind="usuario" @bind:event="oninput" autocomplete="username" />
+            </div>
+
+            <div class="form-group">
+                <label for="clave">Contraseña</label>
+                <input id="clave" type="password" class="form-control" @bind="clave" @bind:event="oninput" placeholder="Tu contraseña" autocomplete="current-password" />
+            </div>
+
+            <button class="btn btn-primary btn-block" @onclick="Ingresar">Ingresar</button>
+
+            <p class="muted mt-2 mb-0" style="font-size:0.8rem; text-align:center;">
+                <a href="/">← Volver al inicio</a>
+            </p>
+        </div>
+    </div>
+</div>
+
+@code {
+    private string usuario = "";
+    private string clave = "";
+    private string? error;
+
+    protected override void OnInitialized()
+    {
+        if (State.EstaAutenticado)
+            RedirigirPorRol();
+    }
+
+    private void Ingresar()
+    {
+        error = null;
+        var (ok, err) = State.Login(usuario.Trim(), clave);
+        if (!ok)
+        {
+            error = err;
+            return;
+        }
+        RedirigirPorRol();
+    }
+
+    private void RedirigirPorRol()
+    {
+        var url = State.UsuarioActual?.Rol == Rol.Dueno ? "/dueno" : "/cliente";
+        Nav.NavigateTo(url);
+    }
+}
+

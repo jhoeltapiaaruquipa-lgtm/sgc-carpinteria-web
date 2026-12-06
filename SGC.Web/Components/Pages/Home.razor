@@ -1,0 +1,232 @@
+﻿@page "/"
+@inject AppState State
+@inject NavigationManager Nav
+
+<PageTitle>SGC Carpintería - Inicio</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1>Bienvenido a SGC Carpintería</h1>
+        <p class="lede">Muebles de madera hechos a medida. Explora el catálogo, solicita tu cotización y haz seguimiento a tu pedido en un solo lugar.</p>
+    </div>
+    <div class="toolbar-actions">
+        @if (State.EstaAutenticado && State.UsuarioActual?.Rol == Rol.Dueno)
+        {
+            <a class="btn btn-primary" href="dueno/cotizaciones">Ver cotizaciones</a>
+            <a class="btn btn-secondary" href="dueno/catalogo">Gestionar catálogo</a>
+        }
+        else if (State.EstaAutenticado && State.UsuarioActual?.Rol == Rol.Cliente)
+        {
+            <a class="btn btn-primary" href="cliente">Nueva cotización</a>
+            <a class="btn btn-secondary" href="cliente/mis-cotizaciones">Mis cotizaciones</a>
+        }
+    </div>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-label">Productos en catálogo</div>
+        <div class="stat-value">@ProductosPublicados.Count()</div>
+        <div class="stat-meta">Listos para cotizar</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Categorías</div>
+        <div class="stat-value accent">@ProductosPublicados.Select(p => p.Categoria).Distinct().Count()</div>
+        <div class="stat-meta">Variedad para tu hogar</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Fabricación a medida</div>
+        <div class="stat-value">A medida</div>
+        <div class="stat-meta">Adaptamos diseño y tamaño</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Seguimiento en línea</div>
+        <div class="stat-value">En línea</div>
+        <div class="stat-meta">Consulta el estado de tu pedido</div>
+    </div>
+</div>
+
+<div class="split">
+    <div class="card">
+        <div class="card-header-block">
+            <h2>Catálogo destacado</h2>
+            <p class="muted mb-0" style="font-size:0.82rem; margin-top:0.25rem;">Haz clic en un producto para ver sus especificaciones.</p>
+        </div>
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Producto</th>
+                        <th>Categoría</th>
+                        <th>Medidas</th>
+                        <th class="th-num">Precio base (Bs)</th>
+                        <th class="th-num">Días</th>
+                        <th class="th-num" style="width:72px;">Detalle</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in ProductosPublicados.Take(5))
+                    {
+                        var aCotizar = p.PrecioBase <= 0 || p.DiasFabricacion <= 0;
+                        var abierto = EstaExpandido(p.Id);
+                        <tr class="catalog-row @(abierto ? "is-open" : "")" @onclick="() => Toggle(p.Id)" aria-expanded="@abierto">
+                            <td>
+                                <div style="display:flex; align-items:center; gap:0.75rem;">
+                                    @if (!string.IsNullOrWhiteSpace(p.ImagenUrl))
+                                    {
+                                        <img class="thumb" src="@p.ImagenUrl" alt="@p.Nombre" />
+                                    }
+                                    else
+                                    {
+                                        <div class="thumb-placeholder">Sin foto</div>
+                                    }
+                                    <div>
+                                        <div class="fw-bold">@p.Nombre</div>
+                                        <div style="margin-top:0.25rem;">
+                                            <span class="badge badge-publicado">Disponible</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>@p.Categoria</td>
+                            <td class="td-muted">@p.Medidas</td>
+                            <td class="td-num">
+                                @if (aCotizar)
+                                {
+                                    <span class="fw-bold" style="color:var(--accent);">A cotizar</span>
+                                }
+                                else
+                                {
+                                    @p.PrecioBase.ToString("N2")
+                                }
+                            </td>
+                            <td class="td-num">
+                                @if (aCotizar)
+                                {
+                                    <span class="td-muted">Según diseño</span>
+                                }
+                                else
+                                {
+                                    @p.DiasFabricacion
+                                }
+                            </td>
+                            <td class="td-num">
+                                <button type="button"
+                                        class="spec-toggle"
+                                        title="@(abierto ? "Ocultar especificaciones" : "Ver especificaciones")"
+                                        aria-label="@(abierto ? "Ocultar especificaciones" : "Ver especificaciones")"
+                                        aria-expanded="@abierto"
+                                        @onclick:stopPropagation="true"
+                                        @onclick="() => Toggle(p.Id)">
+                                    <span aria-hidden="true">@(abierto ? "▾" : "▸")</span>
+                                </button>
+                            </td>
+                        </tr>
+                        @if (abierto)
+                        {
+                            <tr class="spec-row">
+                                <td colspan="6">
+                                    <div class="spec-panel">
+                                        <div class="spec-grid">
+                                            <div class="spec-item">
+                                                <span class="spec-label">Descripción del diseño</span>
+                                                <p class="spec-value">@Mostrar(p.Descripcion)</p>
+                                            </div>
+                                            <div class="spec-item">
+                                                <span class="spec-label">Tipo de madera</span>
+                                                <p class="spec-value">@Mostrar(p.TipoMadera)</p>
+                                            </div>
+                                            <div class="spec-item">
+                                                <span class="spec-label">Material principal / tablero</span>
+                                                <p class="spec-value">@Mostrar(p.Material)</p>
+                                            </div>
+                                            <div class="spec-item">
+                                                <span class="spec-label">Acabado / barniz / colores disponibles</span>
+                                                <p class="spec-value">@Mostrar(p.Acabado)</p>
+                                            </div>
+                                            <div class="spec-item">
+                                                <span class="spec-label">Herrajes y observaciones de entrega</span>
+                                                <p class="spec-value">@Mostrar(p.HerrajesObservaciones)</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header-block">
+            <h2>¿Cómo cotizar tu mueble?</h2>
+        </div>
+        <div class="card-body">
+            <p class="muted mb-2">En pocos pasos recibes una cotización clara, con precio, tiempo estimado de entrega y seguimiento.</p>
+
+            <div style="display:flex; flex-direction:column; gap:1rem; margin:1rem 0 1.25rem 0;">
+                <div style="display:flex; gap:0.85rem; align-items:flex-start;">
+                    <div class="brand-mark" style="width:36px; height:36px; font-size:0.9rem; border-radius:9px;">1</div>
+                    <div>
+                        <div class="fw-bold" style="color:var(--wood-dark);">Elige tu mueble</div>
+                        <div class="muted" style="font-size:0.88rem;">Explora el catálogo y selecciona el modelo o la opción a medida.</div>
+                    </div>
+                </div>
+                <div style="display:flex; gap:0.85rem; align-items:flex-start;">
+                    <div class="brand-mark" style="width:36px; height:36px; font-size:0.9rem; border-radius:9px;">2</div>
+                    <div>
+                        <div class="fw-bold" style="color:var(--wood-dark);">Define medidas y acabado</div>
+                        <div class="muted" style="font-size:0.88rem;">Ajusta tamaño, cantidad y acabado para recibir un precio estimado.</div>
+                    </div>
+                </div>
+                <div style="display:flex; gap:0.85rem; align-items:flex-start;">
+                    <div class="brand-mark" style="width:36px; height:36px; font-size:0.9rem; border-radius:9px;">3</div>
+                    <div>
+                        <div class="fw-bold" style="color:var(--wood-dark);">Recibe tu cotización</div>
+                        <div class="muted" style="font-size:0.88rem;">Guarda la solicitud y revisa el estado, anticipo y precio total en línea.</div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:0.75rem;">
+                <a class="btn btn-primary" href="login">Ingresar para cotizar</a>
+                <button type="button" class="btn btn-secondary" @onclick="ProbarDemoRapido">Probar demo rápido</button>
+            </div>
+            <p class="muted" style="font-size:0.78rem; margin-top:0.85rem; margin-bottom:0;">
+                La demo usa datos de ejemplo mientras se conecta la base de datos.
+            </p>
+        </div>
+    </div>
+</div>
+
+@code {
+    private readonly HashSet<int> expandidos = new();
+
+    private IEnumerable<Producto> ProductosPublicados => State.Productos.Where(p => p.Publicado);
+
+    private void Toggle(int id)
+    {
+        if (!expandidos.Add(id))
+            expandidos.Remove(id);
+    }
+
+    private bool EstaExpandido(int id) => expandidos.Contains(id);
+
+    private static string Mostrar(string? valor) =>
+        string.IsNullOrWhiteSpace(valor) ? "Información disponible al cotizar." : valor;
+
+    private void ProbarDemoRapido()
+    {
+        if (!State.EstaAutenticado)
+        {
+            State.Login("cliente", "1234");
+        }
+
+        var destino = State.UsuarioActual?.Rol == Rol.Dueno ? "/dueno" : "/cliente";
+        Nav.NavigateTo(destino);
+    }
+}
+
+

@@ -1,0 +1,250 @@
+﻿@page "/dueno/cotizaciones"
+@inject AppState State
+
+<PageTitle>Cotizaciones recibidas - SGC</PageTitle>
+
+@if (State.UsuarioActual?.Rol != Rol.Dueno)
+{
+    <div class="card"><div class="card-body">
+        <h2>Acceso restringido</h2>
+        <p class="muted">Inicia sesión como dueño para gestionar cotizaciones.</p>
+        <a class="btn btn-primary" href="login">Ir a iniciar sesión</a>
+    </div></div>
+}
+else
+{
+    <div class="page-header">
+        <div>
+            <h1>Cotizaciones recibidas</h1>
+            <p class="lede">Revisa el detalle, ajusta estado, anticipo, descuento y tiempo estimado de entrega. Los precios y totales se muestran con contraste alto.</p>
+        </div>
+        <div class="toolbar-actions">
+            <a class="btn btn-secondary" href="dueno">Volver al panel</a>
+        </div>
+    </div>
+
+    <div class="card" style="margin-bottom:1.25rem;">
+        <div class="card-header-block">
+            <div class="toolbar" style="margin-bottom:0;">
+                <div>
+                    <h2 style="margin:0;">Listado</h2>
+                    <div class="muted" style="font-size:0.82rem;">@Filtradas.Count() cotización(es)</div>
+                </div>
+                <div class="filters" style="justify-content:flex-end;">
+                    <div class="filter-group">
+                        <label>Buscar cliente</label>
+                        <input class="form-control" @bind="filtroTexto" @bind:event="oninput" placeholder="Nombre del cliente..." />
+                    </div>
+                    <div class="filter-group" style="max-width:220px;">
+                        <label>Estado</label>
+                        <select class="form-control" @bind="filtroEstado">
+                            <option value="">Todos</option>
+                            @foreach (var e in Estados) { <option value="@e">@e</option> }
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Cliente</th>
+                        <th>Fecha</th>
+                        <th>Estado</th>
+                        <th class="th-num">Total (Bs)</th>
+                        <th class="th-num">Anticipo (Bs)</th>
+                        <th class="th-num">Precio total (Bs)</th>
+                        <th class="th-num">Entrega (días)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var c in Filtradas)
+                    {
+                        <tr class="@(seleccionada?.Id == c.Id ? "row-selected" : "")" style="cursor:pointer;" @onclick="() => Seleccionar(c)">
+                            <td class="fw-bold">@c.Id</td>
+                            <td>@c.Cliente</td>
+                            <td class="td-muted">@c.Fecha.ToString("dd/MM/yyyy")</td>
+                            <td><span class="badge @BadgeClase(c.Estado)">@c.Estado</span></td>
+                            <td class="td-num">@c.Total.ToString("N2")</td>
+                            <td class="td-num">@c.Anticipo.ToString("N2")</td>
+                            <td class="td-num fw-bold" style="color:var(--accent);">@c.Total.ToString("N2")</td>
+                            <td class="td-num">@c.DiasEstimados</td>
+                        </tr>
+                    }
+                    @if (!Filtradas.Any())
+                    {
+                        <tr><td colspan="8" class="empty-state">No hay cotizaciones con esos filtros.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="split">
+        <div class="card">
+            <div class="card-header-block">
+                <h2>Detalle de la cotización @(seleccionada is null ? "" : $"#{seleccionada.Id}")</h2>
+            </div>
+            <div class="table-wrap">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Producto</th>
+                            <th>Medidas</th>
+                            <th>Acabado</th>
+                            <th class="th-num">Cant.</th>
+                            <th class="th-num">P. unit (Bs)</th>
+                            <th class="th-num">Extras (Bs)</th>
+                            <th class="th-num">Subtotal (Bs)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (seleccionada is null)
+                        {
+                            <tr><td colspan="7" class="empty-state">Selecciona una cotización para ver su detalle.</td></tr>
+                        }
+                        else
+                        {
+                            @foreach (var it in seleccionada.Items)
+                            {
+                                <tr>
+                                    <td class="fw-bold">@it.Nombre</td>
+                                    <td class="td-muted">@it.Medidas</td>
+                                    <td>@it.Acabado</td>
+                                    <td class="td-num">@it.Cantidad</td>
+                                    <td class="td-num">@it.PrecioUnitario.ToString("N2")</td>
+                                    <td class="td-num">@it.RecargoExtras.ToString("N2")</td>
+                                    <td class="td-num fw-bold">@it.Subtotal.ToString("N2")</td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card detail-panel">
+            <div class="card-header-block">
+                <h2>Gestión de la cotización</h2>
+            </div>
+            <div class="card-body">
+                @if (seleccionada is null)
+                {
+                    <p class="muted mb-0">Selecciona una cotización de la tabla para actualizar su estado, anticipo, descuento o tiempo estimado de entrega.</p>
+                }
+                else
+                {
+                    <div class="detail-row">
+                        <span class="detail-label">Cliente</span>
+                        <span class="detail-value">@seleccionada.Cliente</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">Fecha</span>
+                        <span class="detail-value">@seleccionada.Fecha.ToString("dd/MM/yyyy")</span>
+                    </div>
+
+                    <div class="form-group mt-2">
+                        <label>Estado del pedido</label>
+                        <select class="form-control" @bind="editEstado">
+                            @foreach (var e in Estados) { <option value="@e">@e</option> }
+                        </select>
+                    </div>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Anticipo (Bs)</label>
+                            <input class="form-control" type="number" min="0" step="0.01" @bind="editAnticipo" />
+                        </div>
+                        <div class="form-group">
+                            <label>Descuento (Bs)</label>
+                            <input class="form-control" type="number" min="0" step="0.01" @bind="editDescuento" />
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Tiempo estimado de entrega (días)</label>
+                        <input class="form-control" type="number" min="1" step="1" @bind="editTiempoEntrega" />
+                    </div>
+                    <div class="form-group">
+                        <label>Nota / respuesta</label>
+                        <textarea class="form-control" @bind="editNota" placeholder="Nota para el cliente..."></textarea>
+                    </div>
+
+                    <div class="detail-row" style="margin-top:0.5rem;">
+                        <span class="detail-label">Subtotal</span>
+                        <span class="detail-value">Bs @seleccionada.Subtotal.ToString("N2")</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">Descuento</span>
+                        <span class="detail-value">- Bs @Math.Max(0, editDescuento).ToString("N2")</span>
+                    </div>
+                    <div class="detail-total">
+                        <span>Precio total</span>
+                        <span class="amount">Bs @Math.Max(0, seleccionada.Subtotal - Math.Max(0, editDescuento)).ToString("N2")</span>
+                    </div>
+
+                    <div style="display:flex; gap:0.75rem; flex-wrap:wrap; margin-top:1rem;">
+                        <button class="btn btn-primary" @onclick="Guardar">Guardar cambios</button>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(mensaje))
+                    {
+                        <div class="input-hint" style="color:var(--success); margin-top:0.75rem; font-weight:600;">@mensaje</div>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private string filtroTexto = "";
+    private string filtroEstado = "";
+    private Cotizacion? seleccionada;
+    private string editEstado = "Pendiente";
+    private decimal editAnticipo;
+    private decimal editDescuento;
+    private int editTiempoEntrega;
+    private string editNota = "";
+    private string? mensaje;
+
+    private static readonly string[] Estados = new[] { "Pendiente", "En fabricación", "Lista para entrega", "Rechazada" };
+
+    private IEnumerable<Cotizacion> Filtradas => State.Cotizaciones
+        .Where(c => string.IsNullOrWhiteSpace(filtroEstado) || c.Estado == filtroEstado)
+        .Where(c => string.IsNullOrWhiteSpace(filtroTexto) || (c.Cliente?.Contains(filtroTexto, StringComparison.OrdinalIgnoreCase) ?? false))
+        .OrderByDescending(c => c.Fecha).ThenByDescending(c => c.Id);
+
+    private void Seleccionar(Cotizacion c)
+    {
+        seleccionada = c;
+        editEstado = c.Estado;
+        editAnticipo = c.Anticipo;
+        editDescuento = c.Descuento;
+        editTiempoEntrega = c.DiasEstimados;
+        editNota = c.Nota;
+        mensaje = null;
+    }
+
+    private void Guardar()
+    {
+        if (seleccionada is null) return;
+        seleccionada.Estado = editEstado;
+        seleccionada.Anticipo = editAnticipo < 0 ? 0 : editAnticipo;
+        seleccionada.Descuento = editDescuento < 0 ? 0 : editDescuento;
+        seleccionada.TiempoEntregaDias = editTiempoEntrega < 1 ? null : editTiempoEntrega;
+        seleccionada.Nota = editNota ?? "";
+        State.ActualizarCotizacion(seleccionada);
+        mensaje = "Cambios guardados.";
+    }
+
+    private static string BadgeClase(string estado) => estado switch
+    {
+        "Pendiente" => "badge-pendiente",
+        "En fabricación" => "badge-fabricacion",
+        "Lista para entrega" => "badge-lista",
+        "Rechazada" => "badge-rechazada",
+        _ => "badge-borrador"
+    };
+}
+
+

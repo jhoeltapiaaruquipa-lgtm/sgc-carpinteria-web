@@ -1,0 +1,148 @@
+﻿@inherits LayoutComponentBase
+@inject AppState State
+@inject NavigationManager Nav
+@implements IDisposable
+
+<div class="app-shell">
+    <aside class="sidebar @(menuOpen ? "menu-open" : "")">
+        <div class="brand">
+            <div class="brand-left">
+                <div class="brand-mark">SGC</div>
+                <div>
+                    <p class="brand-title">SGC Carpintería</p>
+                    <span class="brand-sub">Sistema de cotizaciones</span>
+                </div>
+            </div>
+            <button class="menu-toggle" @onclick="ToggleMenu" aria-label="Abrir menú" title="Menú">
+                <span>@(menuOpen ? "✕" : "☰")</span>
+            </button>
+        </div>
+
+        <nav class="nav-menu" @onclick="CloseMenuOnMobile">
+            <div class="nav-section-label">Navegación</div>
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+                <span class="nav-icon">⌂</span> Inicio
+            </NavLink>
+
+            @if (State.UsuarioActual?.Rol == Rol.Dueno)
+            {
+                <div class="nav-section-label">Dueño</div>
+                <NavLink class="nav-link" href="dueno">
+                    <span class="nav-icon">▣</span> Panel del dueño
+                </NavLink>
+                <NavLink class="nav-link" href="dueno/catalogo">
+                    <span class="nav-icon">🪑</span> Catálogo y precios
+                </NavLink>
+                <NavLink class="nav-link" href="dueno/cotizaciones">
+                    <span class="nav-icon">📄</span> Cotizaciones recibidas
+                </NavLink>
+            }
+
+            @if (State.UsuarioActual?.Rol == Rol.Cliente)
+            {
+                <div class="nav-section-label">Cliente</div>
+                <NavLink class="nav-link" href="cliente">
+                    <span class="nav-icon">🪵</span> Muebles y cotización
+                </NavLink>
+                <NavLink class="nav-link" href="cliente/mis-cotizaciones">
+                    <span class="nav-icon">📋</span> Mis cotizaciones
+                </NavLink>
+            }
+        </nav>
+
+        <div class="sidebar-footer">
+            @if (State.EstaAutenticado && State.UsuarioActual is not null)
+            {
+                <div class="user-chip">
+                    <div class="user-avatar">@State.UsuarioActual.Nombre.Substring(0,1).ToUpper()</div>
+                    <div>
+                        <div style="color:#FFFFFF; font-weight:600; font-size:0.85rem;">@State.UsuarioActual.Nombre</div>
+                        <div style="font-size:0.74rem; color:rgba(243,227,212,0.72);">@EtiquetaRol(State.UsuarioActual.Rol)</div>
+                    </div>
+                </div>
+                <button class="btn btn-on-dark btn-sm w-100" @onclick="CerrarSesion">Cerrar sesión</button>
+            }
+            else
+            {
+                <div style="margin-bottom:0.75rem;">Accede para gestionar tus cotizaciones.</div>
+                <a class="btn btn-primary btn-sm w-100" href="login">Iniciar sesión</a>
+            }
+        </div>
+    </aside>
+
+    <div class="main-wrap">
+        <header class="topbar">
+            <div class="topbar-left">
+                <div>
+                    <p class="topbar-title">@TituloActual</p>
+                    <p class="topbar-subtitle">Carpintería artesanal · cotizaciones claras y elegantes</p>
+                </div>
+            </div>
+            <div class="topbar-actions">
+                @if (State.EstaAutenticado)
+                {
+                    <span class="badge" style="background:rgba(243,227,212,0.12); color:#F3E3D4; border:1px solid rgba(243,227,212,0.25);">@State.UsuarioActual?.Nombre</span>
+                    <button class="btn btn-on-dark btn-sm" @onclick="CerrarSesion">Salir</button>
+                }
+                else
+                {
+                    <a class="btn btn-primary btn-sm" href="login">Iniciar sesión</a>
+                }
+            </div>
+        </header>
+
+        <main class="page-content">
+            @Body
+        </main>
+    </div>
+</div>
+
+@code {
+    private bool menuOpen;
+
+    private string TituloActual
+    {
+        get
+        {
+            var path = new Uri(Nav.Uri).AbsolutePath.Trim('/').ToLowerInvariant();
+            return path switch
+            {
+                "" => "Inicio",
+                "login" => "Iniciar sesión",
+                "dueno" => "Panel del dueño",
+                "dueno/catalogo" => "Catálogo y precios",
+                "dueno/cotizaciones" => "Cotizaciones recibidas",
+                "cliente" => "Muebles y cotización",
+                "cliente/mis-cotizaciones" => "Mis cotizaciones",
+                _ => "SGC Carpintería"
+            };
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        State.OnChange += StateChanged;
+        Nav.LocationChanged += OnLocationChanged;
+    }
+
+    private void StateChanged() => InvokeAsync(StateHasChanged);
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) => InvokeAsync(StateHasChanged);
+
+    private void ToggleMenu() => menuOpen = !menuOpen;
+    private void CloseMenuOnMobile() => menuOpen = false;
+
+    private void CerrarSesion()
+    {
+        State.Logout();
+        menuOpen = false;
+        Nav.NavigateTo("/login");
+    }
+
+    private static string EtiquetaRol(Rol rol) => rol == Rol.Dueno ? "Dueño / Carpintero" : "Cliente";
+
+    public void Dispose()
+    {
+        State.OnChange -= StateChanged;
+        Nav.LocationChanged -= OnLocationChanged;
+    }
+}

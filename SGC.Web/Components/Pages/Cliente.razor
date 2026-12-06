@@ -1,0 +1,539 @@
+﻿@page "/cliente"
+@inject AppState State
+@inject NavigationManager Nav
+
+<PageTitle>Muebles y cotización - SGC</PageTitle>
+
+@if (State.UsuarioActual?.Rol != Rol.Cliente)
+{
+    <div class="card"><div class="card-body">
+        <h2>Acceso restringido</h2>
+        <p class="muted">Inicia sesión como cliente para armar una cotización.</p>
+        <a class="btn btn-primary" href="login">Ir a iniciar sesión</a>
+    </div></div>
+}
+else
+{
+    <div class="page-header">
+        <div>
+            <h1>Muebles y cotización</h1>
+            <p class="lede">Explora el catálogo, elige acabados y arma tu cotización. Verás el total estimado y el tiempo de fabricación con claridad.</p>
+        </div>
+        <div class="toolbar-actions">
+            <a class="btn btn-secondary" href="cliente/mis-cotizaciones">Mis cotizaciones</a>
+        </div>
+    </div>
+
+    <div class="split">
+        <div class="card">
+            <div class="card-header-block">
+                <div class="toolbar" style="margin-bottom:0;">
+                    <div>
+                        <h2 style="margin:0;">Catálogo</h2>
+                        <div class="muted" style="font-size:0.82rem;">Selecciona un mueble para agregarlo</div>
+                    </div>
+                    <div class="filters" style="justify-content:flex-end;">
+                        <div class="filter-group">
+                            <label>Buscar</label>
+                            <input class="form-control" placeholder="Nombre o medida..." @bind="filtroTexto" @bind:event="oninput" />
+                        </div>
+                        <div class="filter-group" style="max-width:200px;">
+                            <label>Categoría</label>
+                            <select class="form-control" @bind="filtroCategoria">
+                                <option value="">Todas</option>
+                                @foreach (var cat in Categorias) { <option value="@cat">@cat</option> }
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Producto</th>
+                            <th>Medidas</th>
+                            <th class="th-num">Precio base (Bs)</th>
+                            <th class="th-num">Días</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var p in Filtrados)
+                        {
+                            <tr class="catalog-select-row @(productoSel?.Id == p.Id ? "row-selected" : "")" @onclick="() => SeleccionarProducto(p)">
+                                <td>
+                                    <div style="display:flex; align-items:center; gap:0.75rem;">
+                                        @if (!string.IsNullOrWhiteSpace(p.ImagenUrl))
+                                        {
+                                            <img class="thumb thumb-clickable"
+                                                 src="@p.ImagenUrl"
+                                                 alt="@p.Nombre"
+                                                 title="Clic para ampliar"
+                                                 @onclick:stopPropagation="true"
+                                                 @onclick="() => AbrirVisor(p)" />
+                                        }
+                                        else
+                                        {
+                                            <div class="thumb-placeholder">Sin foto</div>
+                                        }
+                                        <div>
+                                            <div class="fw-bold">@p.Nombre</div>
+                                            <div class="td-muted" style="font-size:0.78rem;">@p.Categoria</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="td-muted">@p.Medidas</td>
+                                <td class="td-num">@p.PrecioBase.ToString("N2")</td>
+                                <td class="td-num">@p.DiasFabricacion</td>
+                                <td class="td-num">
+                                    <button type="button" class="btn btn-secondary btn-sm" @onclick:stopPropagation="true" @onclick="() => SeleccionarProducto(p)">Elegir</button>
+                                </td>
+                            </tr>
+                        }
+                        @if (!Filtrados.Any())
+                        {
+                            <tr><td colspan="5" class="empty-state">No hay productos disponibles.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card detail-panel">
+            <div class="card-header-block">
+                <h2>Agregar a la cotización</h2>
+            </div>
+            <div class="card-body">
+                @if (productoSel is null)
+                {
+                    <div class="preview-empty">Selecciona un mueble del catálogo para ver su vista previa y agregarlo.</div>
+                }
+                else
+                {
+                    @if (!string.IsNullOrWhiteSpace(productoSel.ImagenUrl))
+                    {
+                        <div class="preview-frame is-zoomable"
+                             role="button"
+                             tabindex="0"
+                             title="Clic para ampliar"
+                             aria-label="Ampliar imagen de @productoSel.Nombre"
+                             @onclick="() => AbrirVisor(productoSel!)"
+                             @onkeydown="(e) => OnPreviewKeyDown(e, productoSel!)">
+                            <img class="preview-img preview-img-contain" src="@productoSel.ImagenUrl" alt="@productoSel.Nombre" draggable="false" />
+                            <span class="preview-zoom-badge">Clic para ampliar</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="preview-empty" style="margin-bottom:1rem; min-height:140px;">Sin imagen de referencia.</div>
+                    }
+
+                    <div class="detail-row">
+                        <span class="detail-label">Mueble</span>
+                        <span class="detail-value">@productoSel.Nombre</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">Categoría</span>
+                        <span class="detail-value">@productoSel.Categoria</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">Tipo de madera</span>
+                        <span class="detail-value">@MostrarTexto(productoSel.TipoMadera)</span>
+                    </div>
+
+                    <div class="form-grid mt-2">
+                        <div class="form-group">
+                            <label>Cantidad</label>
+                            <input class="form-control" type="number" min="1" step="1" @bind="CantidadSel" @bind:event="oninput" />
+                            <div class="input-hint">Mínimo 1 unidad.</div>
+                        </div>
+                        <div class="form-group">
+                            <label>Acabado / extra</label>
+                            <select class="form-control" @bind="nuevo.Acabado">
+                                @foreach (var a in Acabados) { <option value="@a.Nombre">@a.Nombre (@(a.Recargo>=0?"+":"")@a.Recargo Bs)</option> }
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="detail-row">
+                        <span class="detail-label">Medidas (catálogo)</span>
+                        <span class="detail-value">@productoSel.Medidas</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">Precio base (Bs)</span>
+                        <span class="detail-value">@(EsPersonalizado ? "A cotizar" : $"Bs {productoSel.PrecioBase.ToString("N2")}")</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">Días base (fabricación)</span>
+                        <span class="detail-value">@(EsPersonalizado ? "Según diseño" : $"{productoSel.DiasFabricacion} día(s)")</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">Recargo acabado (unit.)</span>
+                        <span class="detail-value">Bs @RecargoActual.ToString("N2")</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">Recargo acabado total</span>
+                        <span class="detail-value">Bs @RecargoTotal.ToString("N2")</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">Tiempo estimado total</span>
+                        <span class="detail-value">@(EsPersonalizado ? "Según diseño" : $"{TiempoTotalItem} día(s)")</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">Subtotal ítem</span>
+                        <span class="detail-value" style="color:var(--accent);">@(EsPersonalizado ? "A cotizar" : $"Bs {SubtotalItem.ToString("N2")}")</span>
+                    </div>
+
+                    <button class="btn btn-primary w-100 mt-2" @onclick="AgregarItem">Agregar a la cotización</button>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="card mt-3" style="margin-top:1.25rem;">
+        <div class="card-header-block flex-between">
+            <div>
+                <h2>Mi cotización actual</h2>
+                <div class="muted" style="font-size:0.82rem;">@carrito.Count ítem(s) · Total Bs @Total.ToString("N2")</div>
+            </div>
+            <div class="toolbar-actions">
+                <button class="btn btn-secondary btn-sm" @onclick="LimpiarCarrito" disabled="@(carrito.Count == 0)">Vaciar</button>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Producto</th>
+                        <th>Medidas</th>
+                        <th>Acabado</th>
+                        <th class="th-num">Cant.</th>
+                        <th class="th-num">P. unit (Bs)</th>
+                        <th class="th-num">Extra (Bs)</th>
+                        <th class="th-num">Subtotal (Bs)</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var (it, idx) in carrito.Select((v,i)=>(v,i)))
+                    {
+                        <tr>
+                            <td class="fw-bold">@it.Nombre</td>
+                            <td class="td-muted">@it.Medidas</td>
+                            <td>@it.Acabado</td>
+                            <td class="td-num">@it.Cantidad</td>
+                            <td class="td-num">@it.PrecioUnitario.ToString("N2")</td>
+                            <td class="td-num">@((it.RecargoExtras * it.Cantidad).ToString("N2"))</td>
+                            <td class="td-num fw-bold">@it.Subtotal.ToString("N2")</td>
+                            <td class="td-num"><button type="button" class="btn btn-danger btn-sm" @onclick="() => QuitarItem(idx)">Quitar</button></td>
+                        </tr>
+                    }
+                    @if (carrito.Count == 0)
+                    {
+                        <tr><td colspan="8" class="empty-state">Aún no agregaste muebles. Selecciona uno del catálogo para comenzar.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="card-body">
+            <div class="split" style="grid-template-columns: minmax(0,1.2fr) minmax(0,0.8fr); align-items:start;">
+                <div>
+                    <div class="form-group">
+                        <label>Nota para el carpintero</label>
+                        <textarea class="form-control" @bind="nota"></textarea>
+                    </div>
+                    <p class="muted" style="font-size:0.82rem; margin:0;">El anticipo y la validez de la cotización los define el dueño al revisarla.</p>
+                </div>
+                <div class="panel" style="padding:1rem;">
+                    <div class="detail-row"><span class="detail-label">Ítems</span><span class="detail-value">@carrito.Count</span></div>
+                    <div class="detail-row"><span class="detail-label">Tiempo estimado de entrega</span><span class="detail-value">@DiasEstimados día(s)</span></div>
+                    <div class="detail-total"><span>Total estimado</span><span class="amount">Bs @Total.ToString("N2")</span></div>
+                    <button class="btn btn-primary w-100 mt-2" style="margin-top:1rem;" @onclick="GuardarCotizacion" disabled="@(carrito.Count == 0)">Guardar cotización</button>
+                    @if (!string.IsNullOrWhiteSpace(mensaje))
+                    {
+                        <div class="input-hint" style="color:var(--success); margin-top:0.75rem; font-weight:600;">@mensaje</div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (visorAbierto && visorProducto is not null && !string.IsNullOrWhiteSpace(visorProducto.ImagenUrl))
+    {
+        <div class="lightbox-overlay" tabindex="0" @ref="overlayRef"
+             @onclick="CerrarVisorFondo"
+             @onkeydown="OnOverlayKeyDown"
+             @onkeydown:preventDefault="bloquearScrollTecla">
+            <div class="lightbox-dialog" role="dialog" aria-modal="true" aria-label="@visorProducto.Nombre" @onclick:stopPropagation="true">
+                <div class="lightbox-bar">
+                    <div style="min-width:0;">
+                        <p class="lightbox-title">@visorProducto.Nombre</p>
+                        <div class="lightbox-sub">Rueda para zoom · arrastra para mover</div>
+                    </div>
+                    <div class="lightbox-actions">
+                        <button type="button" class="lightbox-btn" @onclick="ZoomOut" title="Alejar" aria-label="Alejar">−</button>
+                        <span class="lightbox-zoom-label">@($"{(int)Math.Round(zoom * 100)}%")</span>
+                        <button type="button" class="lightbox-btn" @onclick="ZoomIn" title="Acercar" aria-label="Acercar">+</button>
+                        <button type="button" class="lightbox-btn" @onclick="RestablecerZoom" title="Restablecer zoom">Restablecer</button>
+                        <button type="button" class="lightbox-btn lightbox-btn-close" @onclick="CerrarVisor" title="Cerrar (Esc)" aria-label="Cerrar">×</button>
+                    </div>
+                </div>
+                <div class="lightbox-stage @(arrastrando ? "dragging" : "")"
+                     @onwheel="OnWheelZoom"
+                     @onwheel:preventDefault
+                     @onwheel:stopPropagation
+                     @onpointerdown="OnPointerDown"
+                     @onpointermove="OnPointerMove"
+                     @onpointerup="OnPointerUp"
+                     @onpointerleave="OnPointerUp"
+                     @onpointercancel="OnPointerUp"
+                     @ondblclick="OnDoubleClickZoom">
+                    <img class="lightbox-img"
+                         src="@visorProducto.ImagenUrl"
+                         alt="@visorProducto.Nombre"
+                         style="@ImagenEstilo()"
+                         draggable="false" />
+                </div>
+                <div class="lightbox-hint">Usa la ruedita del mouse para acercar o alejar (1x a 4x). Con zoom activo, arrastra la imagen. Esc o clic fuera para cerrar.</div>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private string filtroTexto = "";
+    private string filtroCategoria = "";
+    private Producto? productoSel;
+    private ItemCotizacion nuevo = new();
+    private List<ItemCotizacion> carrito = new();
+    private string nota = "";
+    private string? mensaje;
+
+    // Lightbox
+    private bool visorAbierto;
+    private Producto? visorProducto;
+    private ElementReference overlayRef;
+    private bool enfocarVisor;
+    private double zoom = 1.0;
+    private double panX;
+    private double panY;
+    private bool arrastrando;
+    private double dragStartX;
+    private double dragStartY;
+    private double panStartX;
+    private double panStartY;
+    private bool bloquearScrollTecla;
+
+    private record AcabadoOpt(string Nombre, decimal Recargo, int DiasExtra);
+    private static readonly AcabadoOpt[] Acabados = new[]
+    {
+        new AcabadoOpt("Barniz mate", 0m, 0),
+        new AcabadoOpt("Barniz brillante", 150m, 1),
+        new AcabadoOpt("Melamina", 300m, 2),
+        new AcabadoOpt("Laca premium", 450m, 2),
+    };
+
+    private IEnumerable<string> Categorias => State.Productos.Where(p => p.Publicado).Select(p => p.Categoria).Distinct().OrderBy(x => x);
+    private IEnumerable<Producto> Filtrados => State.Productos
+        .Where(p => p.Publicado)
+        .Where(p => string.IsNullOrWhiteSpace(filtroCategoria) || p.Categoria == filtroCategoria)
+        .Where(p => string.IsNullOrWhiteSpace(filtroTexto) || p.Nombre.Contains(filtroTexto, StringComparison.OrdinalIgnoreCase) || p.Medidas.Contains(filtroTexto, StringComparison.OrdinalIgnoreCase))
+        .OrderBy(p => p.Categoria).ThenBy(p => p.Nombre);
+
+    private bool EsPersonalizado => productoSel is not null && (productoSel.PrecioBase <= 0 || productoSel.DiasFabricacion <= 0 || string.Equals(productoSel.Categoria, "Personalizado", StringComparison.OrdinalIgnoreCase));
+    private int CantidadSel
+    {
+        get => nuevo.Cantidad;
+        set => nuevo.Cantidad = value < 1 ? 1 : value;
+    }
+    private decimal RecargoActual => Acabados.FirstOrDefault(a => a.Nombre == nuevo.Acabado)?.Recargo ?? 0m;
+    private decimal RecargoTotal => RecargoActual * Math.Max(1, CantidadSel);
+    private int TiempoTotalItem => (productoSel?.DiasFabricacion ?? 0) * Math.Max(1, CantidadSel);
+    private decimal SubtotalItem => ((productoSel?.PrecioBase ?? 0m) + RecargoActual) * Math.Max(1, CantidadSel);
+    private decimal Total => carrito.Sum(i => i.Subtotal);
+    private int DiasEstimados => carrito.Count == 0 ? 0 : carrito.Max(i => (i.DiasUnitarios * Math.Max(1, i.Cantidad)) + i.DiasExtra);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (enfocarVisor && visorAbierto)
+        {
+            enfocarVisor = false;
+            try { await overlayRef.FocusAsync(); } catch { /* ignore focus errors */ }
+        }
+    }
+
+    private void SeleccionarProducto(Producto p)
+    {
+        productoSel = p;
+        nuevo = new ItemCotizacion
+        {
+            ProductoId = p.Id,
+            Nombre = p.Nombre,
+            Medidas = p.Medidas,
+            Cantidad = 1,
+            PrecioUnitario = p.PrecioBase,
+            DiasUnitarios = p.DiasFabricacion,
+            Acabado = "Barniz mate",
+            RecargoExtras = 0,
+            DiasExtra = 0
+        };
+        mensaje = null;
+    }
+
+        private void AgregarItem()
+    {
+        if (productoSel is null) return;
+        var acabado = Acabados.FirstOrDefault(a => a.Nombre == nuevo.Acabado) ?? Acabados[0];
+        var cantidad = Math.Max(1, CantidadSel);
+        carrito.Add(new ItemCotizacion
+        {
+            ProductoId = productoSel.Id,
+            Nombre = productoSel.Nombre,
+            Medidas = productoSel.Medidas, // medidas base del catálogo (solo lectura para cliente)
+            Cantidad = cantidad,
+            PrecioUnitario = productoSel.PrecioBase < 0 ? 0 : productoSel.PrecioBase,
+            DiasUnitarios = productoSel.DiasFabricacion < 0 ? 0 : productoSel.DiasFabricacion,
+            Acabado = acabado.Nombre,
+            RecargoExtras = acabado.Recargo,
+            DiasExtra = acabado.DiasExtra
+        });
+        mensaje = "Ítem agregado a la cotización.";
+    }
+private void QuitarItem(int index)
+    {
+        if (index >= 0 && index < carrito.Count) carrito.RemoveAt(index);
+    }
+
+    private void LimpiarCarrito()
+    {
+        carrito.Clear();
+        mensaje = null;
+    }
+
+    private void GuardarCotizacion()
+    {
+        if (carrito.Count == 0) return;
+        var cliente = State.UsuarioActual?.Nombre ?? "Cliente";
+        var c = State.CrearCotizacion(cliente, carrito, nota ?? "");
+        mensaje = $"Cotización #{c.Id} guardada. Total estimado Bs {c.Total:N2}. El dueño confirmará el anticipo y el tiempo de entrega.";
+        carrito.Clear();
+        nota = "";
+    }
+
+    // ===== Visor / Lightbox =====
+    private void AbrirVisor(Producto p)
+    {
+        if (string.IsNullOrWhiteSpace(p.ImagenUrl)) return;
+        visorProducto = p;
+        visorAbierto = true;
+        zoom = 1.0;
+        panX = 0;
+        panY = 0;
+        arrastrando = false;
+        enfocarVisor = true;
+    }
+
+    private void CerrarVisor()
+    {
+        visorAbierto = false;
+        visorProducto = null;
+        arrastrando = false;
+        zoom = 1.0;
+        panX = 0;
+        panY = 0;
+    }
+
+    private void CerrarVisorFondo() => CerrarVisor();
+
+    private void OnOverlayKeyDown(KeyboardEventArgs e)
+    {
+        bloquearScrollTecla = e.Key is "Escape" or " " or "ArrowUp" or "ArrowDown" or "+" or "-" or "=";
+        if (e.Key == "Escape") CerrarVisor();
+        else if (e.Key == "+" || e.Key == "=") ZoomIn();
+        else if (e.Key == "-") ZoomOut();
+        else if (e.Key == "0") RestablecerZoom();
+    }
+
+    private void OnPreviewKeyDown(KeyboardEventArgs e, Producto p)
+    {
+        if (e.Key == "Enter" || e.Key == " ")
+            AbrirVisor(p);
+    }
+
+    private void ZoomIn() => AplicarZoom(zoom + 0.2);
+    private void ZoomOut() => AplicarZoom(zoom - 0.2);
+
+    private void RestablecerZoom()
+    {
+        zoom = 1.0;
+        panX = 0;
+        panY = 0;
+        arrastrando = false;
+    }
+
+    private void AplicarZoom(double nuevoZoom)
+    {
+        zoom = Math.Clamp(Math.Round(nuevoZoom, 2), 1.0, 4.0);
+        if (zoom <= 1.0)
+        {
+            panX = 0;
+            panY = 0;
+            arrastrando = false;
+        }
+    }
+
+    private void OnWheelZoom(WheelEventArgs e)
+    {
+        if (e.DeltaY < 0) AplicarZoom(zoom + 0.15);
+        else if (e.DeltaY > 0) AplicarZoom(zoom - 0.15);
+    }
+
+    private void OnDoubleClickZoom(MouseEventArgs e)
+    {
+        if (zoom > 1.0) RestablecerZoom();
+        else AplicarZoom(2.0);
+    }
+
+    private void OnPointerDown(PointerEventArgs e)
+    {
+        if (zoom <= 1.0) return;
+        arrastrando = true;
+        dragStartX = e.ClientX;
+        dragStartY = e.ClientY;
+        panStartX = panX;
+        panStartY = panY;
+    }
+
+    private void OnPointerMove(PointerEventArgs e)
+    {
+        if (!arrastrando) return;
+        panX = panStartX + (e.ClientX - dragStartX);
+        panY = panStartY + (e.ClientY - dragStartY);
+    }
+
+    private void OnPointerUp(PointerEventArgs e)
+    {
+        arrastrando = false;
+    }
+
+    private string ImagenEstilo()
+    {
+        var cursor = zoom > 1.0 ? (arrastrando ? "grabbing" : "grab") : "zoom-in";
+        return $"transform: translate({panX.ToString(System.Globalization.CultureInfo.InvariantCulture)}px, {panY.ToString(System.Globalization.CultureInfo.InvariantCulture)}px) scale({zoom.ToString(System.Globalization.CultureInfo.InvariantCulture)}); cursor: {cursor};";
+    }
+
+    private static string MostrarTexto(string? valor) => string.IsNullOrWhiteSpace(valor) ? "A definir" : valor;
+}
+
+
+
+
+
+
+
+
+
+
+
+
